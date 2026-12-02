@@ -5,10 +5,11 @@
 const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
 // ----- Chaves do armazenamento local (funciona sem internet) -----
-const FILA_KEY = 'caixa-fila-v1';           // vendas aguardando envio
-const REJEITADAS_KEY = 'caixa-rejeitadas-v1'; // vendas que o servidor recusou
-const CACHE_KEY = 'caixa-produtos-v1';      // catálogo para mostrar offline
-const USUARIO_KEY = 'caixa-usuario-v1';     // perfil para abrir offline
+const FILA_KEY = 'caixa-fila-v1';
+const REJEITADAS_KEY = 'caixa-rejeitadas-v1';
+const CACHE_KEY = 'caixa-produtos-v1';
+const USUARIO_KEY = 'caixa-usuario-v1';
+const CONFIG_KEY = 'caixa-config-v1';
 
 // ----- Utilidades -----
 const $ = id => document.getElementById(id);
@@ -18,7 +19,7 @@ const centavos = s => {
   return isNaN(n) ? 0 : Math.round(n * 100);
 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-const hojeSP = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD
+const hojeSP = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 const lerJSON = (k, padrao) => { try { return JSON.parse(localStorage.getItem(k)) ?? padrao; } catch { return padrao; } };
 const gravarJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -33,15 +34,77 @@ function aviso(texto, tipo = 'erro') {
 }
 
 // ----- Estado -----
-let usuario = null;   // { id, nome, perfil, ativo }
-let produtos = [];    // catálogo
+let usuario = null;
+let produtos = [];
 let caixaAtual = null;
-let carrinho = {};    // produto_id -> quantidade
+let carrinho = {};
+let config = lerJSON(CONFIG_KEY, { evento_nome: 'Caixa da Igreja', cor_principal: '#3b3b8f', imagem_fundo: '' });
 
 const prod = id => produtos.find(p => p.id === Number(id));
 const fila = () => lerJSON(FILA_KEY, []);
 const pendentesQtd = id => fila().reduce((s, v) => s + (v.itens.find(i => i.produto_id === id)?.quantidade || 0), 0);
 const estoqueDisponivel = p => p.estoque - pendentesQtd(p.id);
+
+// =====================================================================
+// PERSONALIZAÇÃO (nome do evento, cor, foto de fundo)
+// =====================================================================
+function aplicarConfig() {
+  document.documentElement.style.setProperty('--cor', config.cor_principal || '#3b3b8f');
+  $('subtitulo').textContent = config.evento_nome || '';
+  document.title = config.evento_nome ? `${config.evento_nome} · Caixa` : 'Caixa da Igreja';
+
+  // remove aspas e parênteses para o caminho não quebrar o CSS
+  const imagem = String(config.imagem_fundo || '').replace(/["'()\\\s]/g, '');
+  if (imagem) {
+    document.body.style.backgroundImage = `url("${imagem}")`;
+    document.body.classList.add('com-fundo');
+  } else {
+    document.body.style.backgroundImage = '';
+    document.body.classList.remove('com-fundo');
+  }
+}
+
+async function carregarConfig() {
+  try {
+    const { data, error } = await sb.from('configuracoes').select('chave, valor');
+    if (error) throw error;
+    const obj = Object.fromEntries(data.map(r => [r.chave, r.valor]));
+    config = {
+      evento_nome: obj.evento_nome ?? config.evento_nome,
+      cor_principal: obj.cor_principal ?? config.cor_principal,
+      imagem_fundo: obj.imagem_fundo ?? config.imagem_fundo,
+    };
+    gravarJSON(CONFIG_KEY, config);
+  } catch (e) {
+    // sem internet: usa a última configuração salva neste aparelho
+  }
+  aplicarConfig();
+}
+
+function preencherFormConfig() {
+  $('cfgEvento').value = config.evento_nome || '';
+  $('cfgCor').value = config.cor_principal || '#3b3b8f';
+  $('cfgImagem').value = config.imagem_fundo || '';
+}
+
+$('formConfig').onsubmit = async e => {
+  e.preventDefault();
+  const { data, error } = await sb.rpc('salvar_configuracoes', {
+    p_evento: $('cfgEvento').value.trim(),
+    p_cor: $('cfgCor').value,
+    p_imagem: $('cfgImagem').value.trim(),
+  });
+  if (error) return aviso(error.message);
+
+  config = {
+    evento_nome: data.evento_nome,
+    cor_principal: data.cor_principal,
+    imagem_fundo: data.imagem_fundo,
+  };
+  gravarJSON(CONFIG_KEY, config);
+  aplicarConfig();
+  aviso('Personalização salva!', 'ok');
+};
 
 // =====================================================================
 // LOGIN E SESSÃO
@@ -53,7 +116,10 @@ $('formLogin').addEventListener('submit', async e => {
     email: $('email').value.trim(),
     password: $('senha').value,
   });
-  if (error) { console.error(error); $('erroLogin').textContent = 'Erro: ' + error.message; };
+  if (error) {
+    console.error(error);
+    $('erroLogin').textContent = 'Erro: ' + error.message;
+  }
 });
 
 $('sair').onclick = async () => {
@@ -61,7 +127,6 @@ $('sair').onclick = async () => {
   await sb.auth.signOut();
 };
 
-// Evita chamar o Auth dentro do próprio callback (recomendação do supabase-js)
 sb.auth.onAuthStateChange((_evento, sessao) => setTimeout(() => entrarComSessao(sessao), 0));
 
 async function entrarComSessao(sessao) {
@@ -77,7 +142,6 @@ async function entrarComSessao(sessao) {
     perfil = data;
   } catch (e) {
     if (!isRede(e)) { console.error(e); aviso('Perfil: ' + e.message); return mostrarLogin(); }
-    // sem internet: usa o último perfil conhecido deste aparelho
     perfil = lerJSON(USUARIO_KEY, null);
     if (!perfil) return mostrarLogin();
   }
@@ -90,7 +154,7 @@ async function entrarComSessao(sessao) {
   usuario = perfil;
   gravarJSON(USUARIO_KEY, perfil);
   mostrarApp();
-  await Promise.all([carregarProdutos(), carregarCaixa()]);
+  await Promise.all([carregarConfig(), carregarProdutos(), carregarCaixa()]);
   sincronizarFila();
 }
 
@@ -120,6 +184,7 @@ function mostrarAba(aba) {
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('hidden', s.id !== 'aba-' + aba));
   if (aba === 'relatorio') carregarRelatorio();
   if (aba === 'caixa') carregarCaixa();
+  if (aba === 'config') preencherFormConfig();
 }
 
 // =====================================================================
@@ -133,6 +198,8 @@ async function carregarProdutos() {
     if (error) throw error;
     produtos = data;
     gravarJSON(CACHE_KEY, data);
+    // tira do carrinho itens que deixaram de existir
+    Object.keys(carrinho).forEach(id => { if (!prod(id)) delete carrinho[id]; });
   } catch (e) {
     produtos = lerJSON(CACHE_KEY, []);
     if (!produtos.length) aviso('Não foi possível carregar os itens.');
@@ -256,7 +323,6 @@ $('finalizar').onclick = async () => {
   }
 };
 
-// Envia uma venda ao servidor. Retorna { dados } | { erro } | { rede: true }
 async function enviarVenda(v) {
   try {
     const { data, error } = await sb.rpc('registrar_venda', {
@@ -313,11 +379,8 @@ async function sincronizarFila() {
       if (!atual.length) break;
       const v = atual[0];
       const r = await enviarVenda(v);
-      if (r.rede) break;                      // ainda sem conexão: tenta depois
-      if (r.erro) {                            // o servidor recusou (ex.: estoque)
-        rejeitadas.push({ ...v, motivo: r.erro, em: new Date().toISOString() });
-      }
-      // venda aceita ou recusada: sai da fila
+      if (r.rede) break;
+      if (r.erro) rejeitadas.push({ ...v, motivo: r.erro, em: new Date().toISOString() });
       gravarJSON(FILA_KEY, fila().filter(x => x.uuid !== v.uuid));
     }
   } finally {
@@ -392,7 +455,7 @@ $('imprimir').onclick = () => window.print();
 
 async function carregarRelatorio() {
   const dia = $('dataRel').value;
-  const inicio = `${dia}T00:00:00-03:00`;                       // Brasil sem horário de verão
+  const inicio = `${dia}T00:00:00-03:00`;
   const fim = new Date(new Date(inicio).getTime() + 86400000).toISOString();
 
   const [resumo, vendas] = await Promise.all([
@@ -415,6 +478,7 @@ async function carregarRelatorio() {
 
   let html = `
     <h2>Relatório de caixa</h2>
+    <p><b>${esc(config.evento_nome)}</b></p>
     <p class="pequeno">Data: ${dia.split('-').reverse().join('/')}</p>
     <table>
       <tr><th>Total arrecadado</th><th class="r">${brl(r.total_arrecadado)}</th></tr>
@@ -490,7 +554,7 @@ function renderCadastro() {
       <div class="acoes">
         <button class="pequeno-btn" data-acao="estoque" data-id="${p.id}">+ estoque</button>
         <button class="pequeno-btn" data-acao="preco" data-id="${p.id}">preço</button>
-        <button class="pequeno-btn" data-acao="ativo" data-id="${p.id}">${p.ativo ? 'desativar' : 'ativar'}</button>
+        <button class="pequeno-btn" data-acao="remover" data-id="${p.id}" style="color:#c0392b">remover</button>
       </div>
     </div>`).join('') || '<p class="pequeno">Nenhum item cadastrado.</p>';
 }
@@ -510,8 +574,12 @@ $('listaCadastro').addEventListener('click', async e => {
     const v = centavos(prompt(`Novo valor para "${p.nome}" (R$):`, (p.preco / 100).toFixed(2).replace('.', ',')));
     if (v <= 0) return;
     r = await sb.rpc('atualizar_produto', { p_id: p.id, p_nome: p.nome, p_preco: v, p_ativo: p.ativo });
+  } else if (b.dataset.acao === 'remover') {
+    if (!confirm(`Remover "${p.nome}" do cadastro? Essa ação não pode ser desfeita.`)) return;
+    r = await sb.rpc('excluir_produto', { p_id: p.id });
+    if (!r.error) { delete carrinho[p.id]; renderCarrinho(); }
   } else {
-    r = await sb.rpc('atualizar_produto', { p_id: p.id, p_nome: p.nome, p_preco: p.preco, p_ativo: !p.ativo });
+    return;
   }
 
   if (r.error) return aviso(r.error.message);
@@ -532,3 +600,6 @@ $('formProduto').onsubmit = async e => {
   aviso('Item cadastrado.', 'ok');
   carregarProdutos();
 };
+
+// Já aplica a última personalização salva neste aparelho, antes do login
+aplicarConfig();
