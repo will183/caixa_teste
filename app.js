@@ -198,6 +198,8 @@ async function carregarProdutos() {
     if (error) throw error;
     produtos = data;
     gravarJSON(CACHE_KEY, data);
+    // tira do carrinho itens que deixaram de existir
+    Object.keys(carrinho).forEach(id => { if (!prod(id)) delete carrinho[id]; });
   } catch (e) {
     produtos = lerJSON(CACHE_KEY, []);
     if (!produtos.length) aviso('Não foi possível carregar os itens.');
@@ -552,7 +554,7 @@ function renderCadastro() {
       <div class="acoes">
         <button class="pequeno-btn" data-acao="estoque" data-id="${p.id}">+ estoque</button>
         <button class="pequeno-btn" data-acao="preco" data-id="${p.id}">preço</button>
-        <button class="pequeno-btn" data-acao="ativo" data-id="${p.id}">${p.ativo ? 'desativar' : 'ativar'}</button>
+        <button class="pequeno-btn" data-acao="remover" data-id="${p.id}" style="color:#c0392b">remover</button>
       </div>
     </div>`).join('') || '<p class="pequeno">Nenhum item cadastrado.</p>';
 }
@@ -572,8 +574,12 @@ $('listaCadastro').addEventListener('click', async e => {
     const v = centavos(prompt(`Novo valor para "${p.nome}" (R$):`, (p.preco / 100).toFixed(2).replace('.', ',')));
     if (v <= 0) return;
     r = await sb.rpc('atualizar_produto', { p_id: p.id, p_nome: p.nome, p_preco: v, p_ativo: p.ativo });
+  } else if (b.dataset.acao === 'remover') {
+    if (!confirm(`Remover "${p.nome}" do cadastro? Essa ação não pode ser desfeita.`)) return;
+    r = await sb.rpc('excluir_produto', { p_id: p.id });
+    if (!r.error) { delete carrinho[p.id]; renderCarrinho(); }
   } else {
-    r = await sb.rpc('atualizar_produto', { p_id: p.id, p_nome: p.nome, p_preco: p.preco, p_ativo: !p.ativo });
+    return;
   }
 
   if (r.error) return aviso(r.error.message);
