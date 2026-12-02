@@ -1,16 +1,20 @@
+:root{--cor:#3b3b8f}
 *{box-sizing:border-box}
 .hidden{display:none !important}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f5f7;color:#222;font-size:16px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f5f7;color:#222;font-size:16px;min-height:100vh;display:flex;flex-direction:column}
+body.com-fundo{background-size:cover;background-position:center;background-attachment:fixed;background-repeat:no-repeat}
+body.com-fundo::before{content:"";position:fixed;inset:0;background:rgba(255,255,255,.78);z-index:-1}
 
-.topo{background:#3b3b8f;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+.topo{background:var(--cor);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
 .topo h1{font-size:18px;margin:0}
+.subtitulo{font-size:13px;opacity:.9;margin-top:2px}
 .sessao{display:flex;gap:8px;align-items:center;font-size:14px}
 
-nav{display:flex;background:#fff;border-bottom:1px solid #ddd;position:sticky;top:50px;z-index:4}
-nav button{flex:1;padding:14px 6px;border:0;background:none;font-size:15px;font-weight:600;color:#666;border-bottom:3px solid transparent;cursor:pointer}
-nav button.ativo{color:#3b3b8f;border-bottom-color:#3b3b8f}
+nav{display:flex;flex-wrap:wrap;background:#fff;border-bottom:1px solid #ddd;position:sticky;top:64px;z-index:4}
+nav button{flex:1;min-width:80px;padding:14px 6px;border:0;background:none;font-size:15px;font-weight:600;color:#666;border-bottom:3px solid transparent;cursor:pointer}
+nav button.ativo{color:var(--cor);border-bottom-color:var(--cor)}
 
-main{padding:12px;max-width:640px;margin:0 auto}
+main{padding:12px;max-width:640px;width:100%;margin:0 auto;flex:1}
 .tela{max-width:380px;margin:40px auto;padding:0 12px}
 .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 h2,h3{margin:0 0 8px}
@@ -22,7 +26,7 @@ h2,h3{margin:0 0 8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .prod{padding:14px 8px;border:1px solid #d6d9e6;border-radius:12px;background:#fff;font-size:15px;text-align:center;cursor:pointer;font-family:inherit;color:inherit}
 .prod b{display:block;margin-bottom:4px}
-.prod span{display:block;color:#3b3b8f;font-weight:700}
+.prod span{display:block;color:var(--cor);font-weight:700}
 .prod small{display:block;color:#777;margin-top:4px}
 .prod.esgotado{opacity:.5;background:#f2f2f2;cursor:not-allowed}
 .prod.esgotado small{color:#c0392b;font-weight:700}
@@ -37,10 +41,10 @@ h2,h3{margin:0 0 8px}
 label{display:block;font-size:14px;color:#555;margin:12px 0 4px}
 input,select{width:100%;padding:12px;font-size:18px;border:1px solid #bbb;border-radius:10px;background:#fff;font-family:inherit}
 
-.btn{width:100%;padding:16px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#3b3b8f;color:#fff;margin-top:12px;cursor:pointer}
+.btn{width:100%;padding:16px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:var(--cor);color:#fff;margin-top:12px;cursor:pointer}
 .btn:disabled{opacity:.6}
 .btn.sec{background:#e4e6f0;color:#222}
-.btn.pequeno-btn,.pequeno-btn{width:auto;padding:8px 12px;font-size:14px;margin:0;border:0;border-radius:8px;background:#e4e6f0;color:#222;cursor:pointer}
+.pequeno-btn{width:auto;padding:8px 12px;font-size:14px;margin:0;border:0;border-radius:8px;background:#e4e6f0;color:#222;cursor:pointer}
 
 .troco{font-size:22px;font-weight:700;color:#1e8449;margin-top:8px;min-height:28px}
 .erro{color:#c0392b;font-weight:600;min-height:20px;margin-top:8px}
@@ -54,6 +58,8 @@ table{width:100%;border-collapse:collapse;margin-bottom:12px}
 td,th{padding:7px 4px;border-bottom:1px solid #eee;text-align:left;font-size:15px;vertical-align:top}
 td.r,th.r{text-align:right}
 tr.cancelada td{opacity:.5;text-decoration:line-through}
+
+.rodape{text-align:center;font-size:12px;color:#555;padding:14px;margin-top:auto}
 
 @media print{
   body *{visibility:hidden}
