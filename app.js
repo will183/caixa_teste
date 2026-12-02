@@ -85,7 +85,53 @@ function preencherFormConfig() {
   $('cfgEvento').value = config.evento_nome || '';
   $('cfgCor').value = config.cor_principal || '#3b3b8f';
   $('cfgImagem').value = config.imagem_fundo || '';
+  atualizarPreview();
 }
+
+// ----- Foto de fundo: escolhe do aparelho, reduz e guarda junto da configuração -----
+function atualizarPreview() {
+  const src = $('cfgImagem').value;
+  $('cfgPreview').src = src || '';
+  $('cfgPreview').style.display = src ? 'block' : 'none';
+}
+
+function reduzirImagem(arquivo) {
+  return new Promise((resolve, reject) => {
+    const leitor = new FileReader();
+    leitor.onerror = reject;
+    leitor.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const escala = Math.min(1, 1280 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * escala);
+        canvas.height = Math.round(img.height * escala);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.75));
+      };
+      img.src = leitor.result;
+    };
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
+$('cfgImagemArquivo').addEventListener('change', async e => {
+  const arquivo = e.target.files[0];
+  if (!arquivo) return;
+  try {
+    $('cfgImagem').value = await reduzirImagem(arquivo);
+    atualizarPreview();
+  } catch {
+    aviso('Não foi possível carregar essa imagem. Tente outra.');
+  }
+});
+
+$('cfgRemoverFoto').onclick = () => {
+  $('cfgImagem').value = '';
+  $('cfgImagemArquivo').value = '';
+  atualizarPreview();
+};
 
 $('formConfig').onsubmit = async e => {
   e.preventDefault();

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#3b3b8f">
-<title>Caixa Aliança Gourmet</title>
+<title>Caixa da Igreja</title>
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
 
 <header class="topo noprint">
   <div>
-    <h1>Caixa Aliança Gourmet</h1>
+    <h1>⛪ Caixa da Igreja</h1>
     <div id="subtitulo" class="subtitulo"></div>
   </div>
   <div id="sessao" class="sessao hidden">
@@ -142,9 +142,12 @@
           <label for="cfgCor">Cor principal</label>
           <input id="cfgCor" type="color" value="#3b3b8f" style="height:52px;padding:4px">
 
-          <label for="cfgImagem">Foto de fundo (opcional)</label>
-          <input id="cfgImagem" placeholder="imagens/fundo.jpg">
-          <div class="pequeno">Use o caminho de uma imagem enviada ao repositório (ex.: <code>imagens/fundo.jpg</code>) ou um endereço completo começando com <code>https://</code>. Deixe em branco para não usar foto.</div>
+          <label>Foto de fundo (opcional)</label>
+          <input id="cfgImagemArquivo" type="file" accept="image/*">
+          <div class="pequeno">Escolha uma foto do celular ou do computador. Ela é reduzida automaticamente.</div>
+          <img id="cfgPreview" alt="" style="display:none;width:100%;max-height:160px;object-fit:cover;border-radius:10px;margin-top:8px">
+          <button class="pequeno-btn" type="button" id="cfgRemoverFoto" style="margin-top:8px">Remover foto</button>
+          <input id="cfgImagem" type="hidden">
 
           <button class="btn" type="submit">Salvar personalização</button>
         </form>
